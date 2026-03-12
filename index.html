@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>男體緊身衣腋下中毒者</title>
+    <script src="https://unpkg.com/dexie/dist/dexie.js"></script>
+    <style>
+        :root { --primary: #4a90e2; --bg-overlay: rgba(240, 242, 245, 0.9); --dark: #333; --danger: #e74c3c; }
+        
+        body { 
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; 
+            margin: 0; padding: 20px; color: var(--dark);
+            background-size: cover; background-attachment: fixed; background-position: center;
+            background-color: #f0f2f5; transition: background 0.5s ease;
+        }
+
+        /* 燈箱系統升級 */
+        #lightbox {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92); display: none; justify-content: center;
+            align-items: center; z-index: 10000;
+        }
+        #lightbox img { max-width: 85%; max-height: 85%; border-radius: 4px; box-shadow: 0 0 30px rgba(0,0,0,0.5); object-fit: contain; }
+        
+        .lb-btn { position: absolute; background: none; border: none; color: white; font-size: 50px; cursor: pointer; padding: 20px; user-select: none; transition: 0.3s; }
+        .lb-btn:hover { color: var(--primary); transform: scale(1.2); }
+        .lb-prev { left: 20px; }
+        .lb-next { right: 20px; }
+        .lb-close { top: 20px; right: 20px; font-size: 35px; }
+        #lbCounter { position: absolute; bottom: 30px; color: white; font-size: 14px; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 20px; }
+
+        /* 其餘基礎樣式保持一致 */
+        .container { max-width: 850px; margin: auto; background: rgba(255, 255, 255, 0.95); padding: 30px; border-radius: 12px; box-shadow: 0 5px 25px rgba(0,0,0,0.1); }
+        .admin-only { display: none; }
+        #blogMainTitle { text-align: center; margin-bottom: 20px; color: #2c3e50; font-size: 2.2em; }
+        .profile-card { display: flex; align-items: center; gap: 25px; padding: 20px; background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); border-radius: 15px; margin-bottom: 30px; border: 1px solid #ddd; }
+        #profileAvatar { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid white; }
+        .tag { display: inline-block; background: #e1f0ff; color: var(--primary); padding: 2px 12px; border-radius: 15px; font-size: 12px; margin-right: 8px; cursor: pointer; font-weight: bold; margin-bottom: 5px; }
+        .admin-panel { margin-bottom: 20px; background: #f0f7ff; padding: 20px; border-radius: 8px; border: 1px solid var(--primary); }
+        .admin-row { margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px dashed #d0e4ff; }
+        .toolbar { background: #eee; padding: 8px; border: 1px solid #ddd; border-bottom: none; border-radius: 5px 5px 0 0; display: flex; gap: 5px; flex-wrap: wrap; }
+        .toolbar button { padding: 5px 10px; cursor: pointer; border: 1px solid #ccc; background: white; border-radius: 3px; }
+        .rich-editor { min-height: 200px; border: 1px solid #ddd; padding: 15px; border-radius: 0 0 5px 5px; background: white; outline: none; line-height: 1.6; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .post { border-bottom: 2px solid #eee; padding: 40px 0; }
+        .post img { cursor: zoom-in; }
+        .comment-section { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        
+        #ageWarningOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.95); color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; text-align: center; padding: 20px; }
+        .warning-box { background: #222; padding: 40px; border-radius: 15px; border: 2px solid var(--danger); max-width: 500px; }
+    </style>
+</head>
+<body>
+
+<div id="lightbox">
+    <button class="lb-btn lb-close" onclick="closeLightbox()">×</button>
+    <button class="lb-btn lb-prev" onclick="changeLightboxImg(-1)">‹</button>
+    <img id="lightboxImg" src="" onclick="event.stopPropagation()">
+    <button class="lb-btn lb-next" onclick="changeLightboxImg(1)">›</button>
+    <div id="lbCounter"></div>
+</div>
+
+<div id="ageWarningOverlay">
+    <div class="warning-box">
+        <h1>🔞 內容分級警告</h1>
+        <p>本網誌包含成人內容，您必須年滿 18 歲方可進入。</p>
+        <button class="btn-main" style="background:var(--danger); padding:15px 30px;" onclick="confirmAge()">是的，我已滿 18 歲</button>
+    </div>
+</div>
+
+<div class="container">
+    <h1 id="blogMainTitle">✨ 我的生活日誌</h1>
+    <div class="profile-card">
+        <img id="profileAvatar" src="https://via.placeholder.com/120">
+        <div style="flex-grow: 1;">
+            <h2 id="dispName">載入中...</h2>
+            <p id="dispBio">介紹載入中...</p>
+        </div>
+    </div>
+
+    <div class="admin-only admin-panel">
+        <div class="admin-row" style="display:flex; justify-content:space-between;">
+            <span style="font-weight:bold;">🛠️ 管理模式</span>
+            <div>
+                <button onclick="exportData()" class="btn-main" style="background:#27ae60; font-size:11px;">備份</button>
+                <button onclick="document.getElementById('importFile').click()" class="btn-main" style="background:#2980b9; font-size:11px;">還原</button>
+                <input type="file" id="importFile" style="display:none" onchange="importData(event)">
+                <button onclick="logout()" class="btn-main" style="background:var(--danger); font-size:11px;">登出</button>
+            </div>
+        </div>
+        <div class="admin-row">
+            標題：<input type="text" id="inputBlogTitle" style="padding:4px;"> <button onclick="saveBlogTitle()">儲存</button>
+            背景：<input type="file" accept="image/*" onchange="updateBg(event)">
+        </div>
+        <div class="admin-row">
+            名片：<input type="text" id="editName" placeholder="姓名" style="width:80px;">
+            <input type="text" id="editBio" placeholder="簡介" style="width:150px;">
+            頭像：<input type="file" accept="image/*" onchange="previewAvatar(event)">
+            <button onclick="saveProfile()">儲存</button>
+        </div>
+    </div>
+
+    <div id="mainEditor" class="admin-only" style="margin-bottom:30px;">
+        <h3 id="edTitle">發表新文章</h3>
+        <input type="text" id="postTitle" placeholder="標題" style="width:100%; padding:10px; margin-bottom:10px; box-sizing:border-box;">
+        <input type="text" id="postTags" placeholder="標籤 (用逗號隔開)" style="width:100%; padding:10px; margin-bottom:10px; box-sizing:border-box;">
+        <div class="toolbar">
+            <button onclick="execCmd('bold')"><b>B</b></button>
+            <button onclick="execCmd('strikeThrough')"><strike>S</strike></button>
+            <select onchange="execCmd('fontSize', this.value)">
+                <option value="3">大小</option><option value="2">小</option><option value="4">中</option><option value="6">大</option>
+            </select>
+            色：<input type="color" onchange="execCmd('foreColor', this.value)">
+            底：<input type="color" value="#ffff00" onchange="execCmd('hiliteColor', this.value)">
+            <button onclick="execCmd('removeFormat')">清格式</button>
+        </div>
+        <div id="postContent" class="rich-editor" contenteditable="true"></div>
+        <div style="margin-top:10px;">
+            <input type="file" id="postImageFiles" multiple onchange="handleFileSelect(event)">
+            <button class="btn-main" style="float:right;" onclick="saveData()">發佈</button>
+            <button id="cancelBtn" class="btn-main" style="float:right; background:#999; margin-right:10px; display:none;" onclick="resetForm()">取消</button>
+            <div style="clear:both;"></div>
+        </div>
+    </div>
+
+    <input type="text" id="searchInput" placeholder="搜尋標題、內容或標籤..." oninput="currentPage=1; loadPosts()" style="width:100%; padding:15px; border-radius:30px; border:1px solid #ddd; margin-bottom:20px; box-sizing:border-box;">
+
+    <div id="postsList"></div>
+
+    <div style="text-align:center; margin-top:30px;">
+        <button class="btn-main" style="background:#666;" onclick="changePage(-1)">上一頁</button>
+        <span id="pageInfo" style="margin:0 15px; font-weight:bold;">第 1 頁</span>
+        <button class="btn-main" style="background:#666;" onclick="changePage(1)">下一頁</button>
+    </div>
+
+    <div class="footer" style="text-align:center; margin-top:50px; font-size:12px; color:#999;">
+        <p>© 2026 個人部落格 | <span onclick="promptLogin()" id="loginText" style="cursor:pointer; text-decoration:underline;">管理員登入</span></p>
+    </div>
+</div>
+
+<script>
+    const db = new Dexie("BlogGalleryDB_V13");
+    db.version(1).stores({ posts: "++id, title, date, *tags", comments: "++id, postId", settings: "id" });
+
+    let isAdmin = false, editingId = null, tempImages = [], currentPage = 1, tempAvatar = null;
+    let currentAlbum = [], currentPhotoIdx = 0; // 燈箱導航用
+
+    function execCmd(c, v = null) { document.execCommand(c, false, v); }
+
+    // 燈箱邏輯
+    function openLightbox(idx, album) {
+        currentAlbum = album;
+        currentPhotoIdx = idx;
+        updateLightboxDisplay();
+        document.getElementById('lightbox').style.display = 'flex';
+    }
+
+    function updateLightboxDisplay() {
+        const img = document.getElementById('lightboxImg');
+        const counter = document.getElementById('lbCounter');
+        img.src = currentAlbum[currentPhotoIdx];
+        counter.innerText = `${currentPhotoIdx + 1} / ${currentAlbum.length}`;
+    }
+
+    function changeLightboxImg(step) {
+        currentPhotoIdx = (currentPhotoIdx + step + currentAlbum.length) % currentAlbum.length;
+        updateLightboxDisplay();
+    }
+
+    function closeLightbox() { document.getElementById('lightbox').style.display = 'none'; }
+
+    // 鍵盤監聽
+    window.addEventListener('keydown', (e) => {
+        if (document.getElementById('lightbox').style.display === 'flex') {
+            if (e.key === 'ArrowRight') changeLightboxImg(1);
+            if (e.key === 'ArrowLeft') changeLightboxImg(-1);
+            if (e.key === 'Escape') closeLightbox();
+        }
+    });
+
+    async function init() {
+        if(sessionStorage.getItem('isAdult')) document.getElementById('ageWarningOverlay').style.display = 'none';
+        if(sessionStorage.getItem('isAdmin')) {
+            isAdmin = true;
+            document.querySelectorAll('.admin-only').forEach(e => e.style.display = 'block');
+            document.getElementById('loginText').style.display = 'none';
+        }
+        const st = await db.settings.get("blogTitle"); if(st) document.getElementById('blogMainTitle').innerText = st.value;
+        const bg = await db.settings.get("bgImage"); if(bg) document.body.style.backgroundImage = `url(${URL.createObjectURL(bg.data)})`;
+        const pf = await db.settings.get("profile") || {name:"你的名稱", bio:"歡迎"};
+        document.getElementById('dispName').innerText = pf.name; document.getElementById('dispBio').innerText = pf.bio;
+        if(pf.avatar) document.getElementById('profileAvatar').src = URL.createObjectURL(pf.avatar);
+        loadPosts();
+    }
+
+    function confirmAge() { sessionStorage.setItem('isAdult', 'true'); document.getElementById('ageWarningOverlay').style.display = 'none'; }
+    function logout() { sessionStorage.removeItem('isAdmin'); location.reload(); }
+    async function promptLogin() {
+        const auth = await db.settings.get("password");
+        const pass = prompt(auth ? "密碼" : "設定密碼");
+        if(pass && (!auth || pass === auth.value)) {
+            if(!auth) await db.settings.put({id:"password", value:pass});
+            sessionStorage.setItem('isAdmin','true'); location.reload();
+        }
+    }
+
+    async function loadPosts(tag = null) {
+        let kw = document.getElementById('searchInput').value.toLowerCase();
+        let posts = await db.posts.orderBy('id').reverse().toArray();
+        if(tag) { posts = posts.filter(p => p.tags && p.tags.includes(tag)); document.getElementById('searchInput').value = `標籤: ${tag}`; }
+        else if(kw) posts = posts.filter(p => p.title.toLowerCase().includes(kw) || p.content.toLowerCase().includes(kw));
+
+        const paged = posts.slice((currentPage-1)*5, currentPage*5);
+        document.getElementById('pageInfo').innerText = `第 ${currentPage} 頁`;
+        const list = document.getElementById('postsList'); list.innerHTML = '';
+
+        for(let p of paged) {
+            const cmts = await db.comments.where('postId').equals(p.id).toArray();
+            let tags = (p.tags || []).map(t => `<span class="tag" onclick="loadPosts('${t}')">#${t}</span>`).join('');
+            
+            // 處理文章內的圖片並建立相簿數組
+            const albumUrls = (p.images || []).map(img => URL.createObjectURL(img));
+            let imgsHtml = albumUrls.map((url, index) => {
+                return `<img src="${url}" onclick='openLightbox(${index}, ${JSON.stringify(albumUrls)})' style="width:120px; height:120px; object-fit:cover; border-radius:5px; margin:5px;">`;
+            }).join('');
+            
+            list.innerHTML += `
+                <div class="post">
+                    <h2>${p.title}</h2>
+                    <div>${tags}</div>
+                    <small>📅 ${p.date}</small>
+                    <div style="margin:20px 0;">${p.content}</div>
+                    <div>${imgsHtml}</div>
+                    <div class="comment-section">
+                        <h4>💬 留言 (${cmts.length})</h4>
+                        ${cmts.map(c => `<div style="font-size:13px; margin-bottom:5px;"><b>${c.name}:</b> ${c.text}</div>`).join('')}
+                        <input id="cName-${p.id}" placeholder="暱稱" style="width:60px;">
+                        <input id="cText-${p.id}" placeholder="內容" style="width:60%;">
+                        <button onclick="addComment(${p.id})">送出</button>
+                    </div>
+                    ${isAdmin ? `<button onclick="editPost(${p.id})">編輯</button> <button onclick="deletePost(${p.id})">刪除</button>` : ''}
+                </div>`;
+        }
+    }
+
+    async function addComment(id) {
+        const n = document.getElementById(`cName-${id}`).value || "訪客", t = document.getElementById(`cText-${id}`).value;
+        if(t) { await db.comments.add({ postId: id, name: n, text: t, date: new Date().toLocaleString() }); loadPosts(); }
+    }
+
+    async function saveData() {
+        const t = document.getElementById('postTitle').value, c = document.getElementById('postContent').innerHTML, tags = document.getElementById('postTags').value;
+        if(!t || !c) return;
+        const data = { title: t, content: c, tags: tags.split(/[,，]/).map(x => x.trim()).filter(x => x), images: tempImages, date: new Date().toLocaleString() };
+        if(editingId) await db.posts.update(editingId, data); else await db.posts.add(data);
+        resetForm(); loadPosts();
+    }
+
+    async function editPost(id) {
+        const p = await db.posts.get(id); editingId = id;
+        document.getElementById('postTitle').value = p.title; document.getElementById('postTags').value = (p.tags || []).join(', ');
+        document.getElementById('postContent').innerHTML = p.content; tempImages = p.images || [];
+        document.getElementById('cancelBtn').style.display = 'inline'; window.scrollTo(0, 400);
+    }
+
+    function resetForm() { editingId = null; tempImages = []; document.getElementById('postTitle').value=''; document.getElementById('postTags').value=''; document.getElementById('postContent').innerHTML=''; document.getElementById('cancelBtn').style.display='none'; }
+    function handleFileSelect(e) { tempImages = Array.from(e.target.files); }
+    function changePage(s) { currentPage += s; if(currentPage<1) currentPage=1; loadPosts(); window.scrollTo(0,0); }
+    async function deletePost(id) { if(confirm("確定刪除？")) { await db.posts.delete(id); await db.comments.where('postId').equals(id).delete(); loadPosts(); } }
+    async function saveBlogTitle() { const v = document.getElementById('inputBlogTitle').value; if(v) { await db.settings.put({id: "blogTitle", value: v}); location.reload(); } }
+    async function updateBg(e) { const f = e.target.files[0]; if(f) { await db.settings.put({id: "bgImage", data: f}); location.reload(); } }
+    async function saveProfile() {
+        const n = document.getElementById('editName').value, b = document.getElementById('editBio').value, old = await db.settings.get("profile") || {};
+        await db.settings.put({id: "profile", name: n || old.name, bio: b || old.bio, avatar: tempAvatar || old.avatar});
+        location.reload();
+    }
+    function previewAvatar(e) { tempAvatar = e.target.files[0]; }
+    function exportData() { db.posts.toArray().then(p => db.comments.toArray().then(c => db.settings.toArray().then(s => {
+        const blob = new Blob([JSON.stringify({p, c, s})], {type:"application/json"});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = "Blog_Backup.json"; a.click();
+    })));}
+    function importData(e) { const f = e.target.files[0]; const r = new FileReader(); r.onload = async (ev) => {
+        const d = JSON.parse(ev.target.result); await db.posts.clear(); await db.comments.clear(); await db.settings.clear();
+        for(let i of d.p) await db.posts.add(i); for(let i of d.c) await db.comments.add(i); for(let i of d.s) await db.settings.add(i);
+        location.reload();
+    }; r.readAsText(f); }
+
+    init();
+</script>
+</body>
+</html>
